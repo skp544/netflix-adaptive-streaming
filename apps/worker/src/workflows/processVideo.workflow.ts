@@ -1,25 +1,48 @@
-import { proxyActivities } from '@temporalio/workflow';
-import type * as activities from '../activities';
+import { proxyActivities } from "@temporalio/workflow";
+import type * as activities from "../activities";
+import { ProcessVideoInput, RESOLUTIONS } from "@adaptive-streaming/shared";
 
-const { placeholderActivity } = proxyActivities<typeof activities>({
-  startToCloseTimeout: '1 minute',
+const {
+  transcodeResolution,
+  writeMasterPlaylist,
+  deleteSourceFile,
+  updateVideoStatus,
+  ensureOutputDirectory,
+} = proxyActivities<typeof activities>({
+  startToCloseTimeout: "1 hour", // todo: control via environment variable
+  retry: {
+    maximumAttempts: 3,
+  },
 });
 
-/**
- * Lesson 4 — processVideoWorkflow
- *
- * TODO: Replace this stub with the real orchestration:
- * - update status to PROCESSING
- * - ensure output directory
- * - parallel transcode all RESOLUTIONS
- * - write master.m3u8
- * - delete source file
- * - update status to COMPLETED (or FAILED on error)
- */
-export async function processVideoWorkflow(input: {
-  videoId: string;
-  inputRelativePath: string;
-  outputRelativePath: string;
-}): Promise<void> {
-  await placeholderActivity(input);
+export async function processVideoWorkflow(input: ProcessVideoInput) {
+  const { inputRelativePath, outputRelativePath, videoId } = input;
+  try {
+    await updateVideoStatus(input.videoId, "processing");
+
+    await ensureOutputDirectory(outputRelativePath);
+
+    const resolutionEntries = await Promise.all(
+      RESOLUTIONS.map((resolution) =>
+        transcodeResolution(inputRelativePath, outputRelativePath, resolution),
+      ),
+    ); // todo: handle each resolution with separate worker
+
+    const masterPlaylistRelativePath = await writeMasterPlaylist(
+      outputRelativePath,
+      resolutionEntries,
+    );
+
+    await deleteSourceFile(inputRelativePath);
+
+    await updateVideoStatus(videoId, "completed");
+
+    return {
+      videoId,
+      masterPlaylistRelativePath,
+    };
+  } catch (error) {
+    await updateVideoStatus(videoId, "failed");
+    throw error;
+  }
 }

@@ -1,1 +1,1 @@
-export { processVideoWorkflow } from './processVideo.workflow';
+export * from "./processVideo.workflow";
