@@ -51,12 +51,12 @@ export async function transcodeResolution(
     ffmpeg(inputPath)
       .outputOptions([
         `vf scale=${resolution.width}:${resolution.height}`, // scale the video to the desired resolution
-        `-b:v ${resolution.bitRate}`, // set the video bitrate
+        `-b:v ${resolution.bitRate}k`, // set the video bitrate
         `-codec:v libx264`, // use the x264 video codec
         `-codec:a aac`, // use the AAC audio codec
         "-hls_time 10", // set the hls segment duration to 10 seconds
         "-hls_playlist_type vod", // set the hls playlist type to vod
-        `hls_segment_filename ${variantOutput}${path.sep}%05d.ts`,
+        `-hls_segment_filename ${variantOutput}${path.sep}%05d.ts`,
       ])
       .output(variantPlaylist)
       .on("end", () => {
@@ -82,7 +82,10 @@ export async function writeMasterPlaylist(
   const writeMasterPlaylist = `${outputPath}${path.sep}master.m3u8`;
 
   await fs.mkdir(outputPath, { recursive: true });
-  await fs.writeFile(writeMasterPlaylist, resolutionEntries.join("\n"));
+  await fs.writeFile(
+    writeMasterPlaylist,
+    `#EXTM3U\n${resolutionEntries.join("\n")}\n`,
+  );
 
   return `${outputRelativePath}${path.sep}master.m3u8`;
 }

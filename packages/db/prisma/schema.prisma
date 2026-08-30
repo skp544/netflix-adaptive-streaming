@@ -12,10 +12,10 @@ model Video {
   id String @id @default(uuid())
   videoId String @unique
   originalFileName String?
-  processingImageStatus String @default("pending")
+  processingStatus String @default("pending")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([processingImageStatus])
+  @@index([processingStatus])
   @@index([createdAt])
 }
